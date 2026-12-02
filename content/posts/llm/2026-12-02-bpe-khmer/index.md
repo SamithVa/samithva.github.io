@@ -159,7 +159,7 @@ Training produces two things: the vocabulary and the **ordered list of merges**.
 
 The order matters. A merge learned at step 5 can only fire if the merges it depends on (steps 1 and 4 here) already ran.
 
-With the toy merges above, ភាសា ends up as `['ភ', 'ា', 'សា']`, because only ស + ា was ever learned. A word containing a character the training data never saw, for example ថៃ (Thai), would get `[UNK]` for every unseen character. The byte-level variant below removes that problem.
+With the toy merges above, ភាសា ends up as `['ភ', 'ា', 'សា']`, because only ស + ា was ever learned. A word containing a character the training data never saw, for example the ៉ in ញ៉ាំ (to eat), would get `[UNK]` for every unseen character. The byte-level variant below removes that problem.
 
 ## Pre-tokenization without spaces
 
@@ -174,7 +174,7 @@ There are a few ways to deal with this:
 
 - **Use a word segmenter**, such as [khmer-nltk](https://github.com/VietHoang1512/khmer-nltk), which uses a CRF model. This is what the code below does. The segmenter's mistakes become your tokenizer's word boundaries.
 - **Use zero-width spaces.** Some Khmer text contains U+200B (ZERO WIDTH SPACE) between words, which is invisible but splittable. Whether your data has them depends on who typed it.
-- **Skip word splitting entirely** and train on raw text, as SentencePiece does. Then merges can cross word boundaries, which is often fine for languages like Khmer, Thai and Chinese.
+- **Skip word splitting entirely** and train on raw text, as SentencePiece does. Then merges can cross word boundaries, which is often fine for languages like Khmer and Chinese.
 
 The segmenter also makes a judgement call: it keeps ការសិក្សា ("study", literally "the act of studying") as one word instead of ការ + សិក្សា. A different segmenter could disagree, and that would change which merges are learned.
 
@@ -300,15 +300,15 @@ def tokenize(text):
     return sum(splits, [])
 
 print(tokenize("សិស្សរៀនភាសាខ្មែរ"))
-print(tokenize("ខ្ញុំរៀនភាសាថៃ"))
+print(tokenize("ខ្ញុំញ៉ាំបាយ"))
 ```
 
 ```text
 ['សិស្ស', 'រៀន', 'ភាសា', 'ខ្មែរ']
-['ខ្ញុំ', 'រៀន', 'ភាសា', '[UNK]', '[UNK]']
+['ខ្ញុំ', 'ញ', '[UNK]', 'ា', 'ំ', 'ប', 'ា', '[UNK]']
 ```
 
-The first sentence, "students learn Khmer," was never in the corpus, but every word was, so each becomes one token. The second, "I learn Thai," contains ថ and ៃ, which never appeared in training, so both become `[UNK]` and the information is lost.
+The first sentence, "students learn Khmer," was never in the corpus, but every word was, so each becomes one token. The second, "I eat rice" (ខ្ញុំញ៉ាំបាយ), contains the sign ៉ and the letter យ, which never appeared in training, so both become `[UNK]` and the information is lost. The words ញ៉ាំ and បាយ were also never seen, so they stay as single characters.
 
 ## Byte-level BPE
 
@@ -358,13 +358,13 @@ Tokenizing the same two sentences:
 សិស្សរៀនភាសាខ្មែរ -> 6 tokens
    'សិស្ស' | 'រៀន' | 'ភាសា' | <e1 9e 81 e1 9f 92 e1 9e 98 e1 9f> | <82> | 'រ'
 
-ខ្ញុំរៀនភាសាថៃ -> 7 tokens
-   'ខ្ញុំ' | 'រៀន' | 'ភាសា' | <e1 9e> | <90> | <e1 9f> | <83>
+ខ្ញុំញ៉ាំបាយ -> 12 tokens
+   'ខ្ញុំ' | <e1 9e> | <89> | <e1 9f> | <89> | 'ា' | 'ំ' | <e1 9e> | <94> | 'ា' | <e1 9e> | <99>
 ```
 
 Two lessons here:
 
-- **No more `[UNK]`.** ថៃ was never seen, but it still encodes, as four byte-level tokens. The model can, in principle, still learn something from it.
+- **No more `[UNK]`.** ៉ and យ were never seen, but they still encode, as byte-level tokens (`<e1 9f> <89>` and `<e1 9e> <99>`). The model can, in principle, still learn something from it.
 - **Tokens can end in the middle of a character.** The token for ខ្មែរ stops after `e1 9f`, and the last byte of the vowel ែ (`82`) is a separate token. Decoding a single token on its own can give invalid UTF-8. This is why streaming LLM output in Khmer or Chinese sometimes shows a broken character (�) for a moment before the next token arrives.
 
 Real tokenizers trained mostly on English have far fewer merges that cover Khmer, so Khmer text tends to cost several times more tokens than an English sentence with the same meaning. That means less text fits in the context window and each sentence costs more to process.
@@ -384,7 +384,7 @@ If the embed does not load, here is what it shows. With character BPE, the Khmer
 
 ![Character-level BPE splitting a Khmer sentence into coloured tokens](viewer-char.png)
 
-With byte-level BPE, the same 150 merges give 37 tokens instead of 31, and many tokens start or end in the middle of a character. The highlighted token (id 320) is the last byte of ខ followed by ្មែរ, so it is not valid UTF-8 on its own:
+With byte-level BPE, the same 150 merges give 38 tokens instead of 33, and many tokens start or end in the middle of a character. The highlighted token (id 320) is the last byte of ខ followed by ្មែរ, so it is not valid UTF-8 on its own:
 
 ![Byte-level BPE on the same sentence, with tokens that cut characters in half](viewer-byte.png)
 
