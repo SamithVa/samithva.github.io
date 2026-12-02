@@ -1,5 +1,5 @@
 ---
-title: "Byte-Pair Encoding, Explained with Khmer"
+title: "BPE Tokenization in Khmer"
 date: 2026-12-02
 author: "Samith Va"
 categories:
