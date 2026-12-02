@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khmer Token Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f7f9; --border: #e3e5e8; --text: #1d2329; --muted: #66707a;
+    --t0: #fbd3a8; --t1: #c8d8fb; --t2: #c6f0c2; --t3: #f8c7d4; --t4: #e2d2f9;
+    --t5: #fdeca0; --t6: #b8eef0; --t7: #dfe3e6;
+    --hl: #1d2329;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1d1e20; --panel: #2a2b2e; --border: #3a3c40; --text: #e6e7e9; --muted: #9aa0a6;
+      --t0: #6b4a28; --t1: #34477a; --t2: #2f5c32; --t3: #6e3346; --t4: #4c3a72;
+      --t5: #645a1e; --t6: #23595c; --t7: #474b50; --hl: #e6e7e9;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1d1e20; --panel: #2a2b2e; --border: #3a3c40; --text: #e6e7e9; --muted: #9aa0a6;
+    --t0: #6b4a28; --t1: #34477a; --t2: #2f5c32; --t3: #6e3346; --t4: #4c3a72;
+    --t5: #645a1e; --t6: #23595c; --t7: #474b50; --hl: #e6e7e9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1100px; margin: 0 auto; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  label.small { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg);
+                     border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  textarea { min-height: 110px; resize: vertical; font-family: "Noto Sans Khmer", "Khmer OS", system-ui, sans-serif; font-size: 17px; }
+  .row { display: flex; gap: 12px; align-items: end; }
+  .row > div { flex: 1; min-width: 0; }
+  input[type=range] { width: 100%; }
+  .count { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .tokens { font-family: "Noto Sans Khmer", "Khmer OS", ui-monospace, Menlo, monospace; font-size: 20px;
+            line-height: 1.9; white-space: pre-wrap; word-break: break-all; min-height: 120px; }
+  .tok { border-radius: 2px; cursor: default; }
+  .tok.split { outline: 1px dashed var(--muted); outline-offset: -1px; }
+  .on { box-shadow: 0 0 0 2px var(--hl); position: relative; z-index: 1; }
+  .ids { font: 15px/1.8 ui-monospace, Menlo, monospace; word-break: break-word; min-height: 120px; }
+  .ids span { padding: 1px 0; border-radius: 3px; }
+  .ws { color: var(--muted); }
+  .legend { font-size: 13px; color: var(--muted); }
+  .detail { font: 13px/1.5 ui-monospace, Menlo, monospace; min-height: 3em; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="col">
+    <div class="row">
+      <div>
+        <label class="small" for="mode">Tokenizer</label>
+        <select id="mode">
+          <option value="char">Character BPE + byte fallback</option>
+          <option value="byte">Byte-level BPE (GPT-2 style)</option>
+        </select>
+      </div>
+      <div>
+        <label class="small" for="merges">Merges used: <b id="mergesOut"></b></label>
+        <input id="merges" type="range" min="0" step="1">
+      </div>
+    </div>
+    <textarea id="input" spellcheck="false" aria-label="Text to tokenize"></textarea>
+    <div class="panel">
+      <span class="small" style="color:var(--muted);font-size:13px">Token count</span>
+      <div class="count" id="count">0</div>
+      <div class="legend" id="ratio"></div>
+    </div>
+    <div class="panel tokens" id="tokens" aria-label="Tokenized text"></div>
+  </div>
+  <div class="col">
+    <div class="panel ids" id="ids" aria-label="Token ids"></div>
+    <label><input type="checkbox" id="ws"> Show whitespace</label>
+    <div class="panel detail" id="detail">Hover a token to see its id and bytes.</div>
+    <div class="legend">Each colour is one token. A character with a dashed outline and two colours
+      is split across tokens: its UTF-8 bytes landed in different tokens. That only happens with byte-level BPE,
+      or with byte fallback for characters the tokenizer never saw.</div>
+  </div>
+</div>
+<script>
+const MODELS = {"char": {"mode": "char", "chars": ["ក", "ខ", "គ", "ង", "ច", "ជ", "ញ", "ណ", "ត", "ថ", "ទ", "ធ", "ន", "ប", "ព", "ភ", "ម", "យ", "រ", "ល", "វ", "ស", "ឡ", "អ", "ា", "ិ", "ី", "ឺ", "ុ", "ូ", "ួ", "ើ", "ៀ", "េ", "ែ", "ៃ", "ៅ", "ំ", "៉", "៊", "់", "័", "្"], "merges": [[277, 280], [298, 274], [288, 268], [280, 274], [257, 298], [277, 281], [284, 293], [303, 262], [306, 305], [274, 301], [271, 280], [309, 299], [304, 277], [311, 298], [312, 277], [268, 292], [308, 310], [256, 302], [256, 298], [261, 280], [280, 268], [277, 296], [299, 275], [304, 317], [322, 299], [289, 277], [260, 281], [264, 298], [258, 300], [327, 285], [269, 300], [298, 268], [303, 272], [331, 290], [332, 274], [314, 321], [316, 323], [259, 296], [307, 260], [285, 275], [338, 325], [339, 326], [340, 264], [269, 320], [329, 266], [343, 324], [344, 256], [345, 272], [346, 298], [347, 270], [348, 284], [349, 318], [260, 300], [351, 287], [352, 268], [271, 330], [354, 293], [355, 270], [356, 289], [357, 262], [282, 268], [297, 273], [269, 280], [270, 282], [307, 315], [363, 333], [313, 308], [365, 334], [366, 302], [367, 301], [335, 318], [369, 316], [370, 259], [371, 302], [372, 277], [373, 293], [374, 257], [375, 319], [376, 296], [313, 323], [378, 310], [379, 279], [380, 336], [381, 258], [382, 298], [383, 275], [384, 324], [337, 341], [386, 335], [321, 302], [388, 342], [389, 307], [390, 267], [391, 293], [328, 269], [393, 259], [394, 300], [395, 301], [396, 313], [397, 334], [398, 280], [307, 277], [400, 300], [401, 278], [402, 280], [403, 262], [404, 296], [405, 310], [406, 333], [350, 272], [408, 319], [409, 329], [410, 318], [411, 261], [412, 268], [413, 353], [307, 274], [415, 320], [416, 314], [417, 266], [418, 282], [419, 256], [420, 300], [421, 284], [422, 259], [423, 358], [358, 261], [425, 302], [426, 280], [427, 261], [428, 267], [429, 319], [430, 359], [431, 291], [432, 350], [313, 279], [434, 319], [435, 277], [436, 288], [437, 276], [438, 271], [439, 292], [440, 314], [441, 269], [442, 263], [443, 298], [444, 263], [445, 280], [446, 275], [447, 360]]}, "byte": {"mode": "byte", "chars": [], "merges": [[225, 158], [225, 159], [256, 159], [256, 182], [257, 146], [260, 256], [259, 256], [256, 147], [154, 256], [258, 256], [257, 134], [258, 262], [256, 187], [266, 256], [257, 128], [256, 128], [261, 264], [270, 263], [133, 256], [129, 261], [154, 273], [256, 151], [265, 183], [257, 139], [137, 268], [263, 257], [257, 129], [256, 148], [256, 275], [284, 280], [259, 267], [256, 130], [256, 184], [285, 269], [277, 286], [278, 258], [291, 260], [276, 290], [262, 154], [262, 264], [262, 147], [188, 256], [261, 143], [258, 279], [152, 257], [256, 154], [292, 265], [267, 155], [278, 271], [304, 260], [135, 262], [256, 132], [155, 256], [274, 183], [256, 143], [287, 272], [283, 272], [281, 274], [261, 147], [269, 150], [144, 256], [256, 150], [275, 300], [318, 130], [319, 301], [281, 133], [321, 303], [271, 294], [323, 305], [292, 258], [289, 274], [297, 308], [327, 309], [328, 310], [329, 298], [148, 299], [311, 188], [312, 145], [333, 282], [334, 265], [335, 128], [336, 256], [337, 152], [338, 261], [339, 150], [340, 268], [341, 256], [263, 256], [133, 272], [344, 190], [345, 263], [277, 314], [347, 315], [348, 282], [349, 256], [350, 137], [257, 316], [317, 256], [288, 256], [145, 256], [289, 293], [356, 320], [302, 276], [358, 322], [359, 262], [360, 276], [324, 267], [362, 306], [363, 128], [364, 295], [365, 132], [366, 294], [367, 258], [368, 269], [369, 129], [370, 296], [371, 279], [325, 305], [373, 267], [374, 151], [375, 286], [376, 162], [377, 307], [378, 279], [379, 287], [380, 261], [381, 155], [382, 282], [383, 258], [326, 330], [385, 324], [386, 258], [387, 259], [303, 295], [389, 331], [390, 289], [391, 146], [392, 266], [332, 283], [394, 307], [395, 261], [396, 276], [397, 325], [398, 322], [399, 259], [285, 266], [401, 258], [402, 272], [403, 161], [404, 262]]}};
+const DEFAULT_TEXT = "សិស្សរៀនភាសាខ្មែរនៅភ្នំពេញ។ ខ្ញុំចង់រៀនភាសាថៃ។\nHello, world!";
+
+// ---- tokenizer (mirrors khmer_bpe.py exactly) ----
+const enc = new TextEncoder();
+const CHUNK_RE = / ?\S+|\s+/g;
+
+function build(m) {
+  const vocab = [];
+  for (let i = 0; i < 256; i++) vocab[i] = Uint8Array.of(i);
+  const charIds = new Map();
+  m.chars.forEach((ch, i) => { charIds.set(ch, 256 + i); vocab[256 + i] = enc.encode(ch); });
+  const first = 256 + m.chars.length;
+  const ranks = new Map();
+  m.merges.forEach(([a, b], k) => {
+    const id = first + k;
+    ranks.set(a + "," + b, id);
+    const va = vocab[a], vb = vocab[b], v = new Uint8Array(va.length + vb.length);
+    v.set(va); v.set(vb, va.length); vocab[id] = v;
+  });
+  return { mode: m.mode, charIds, first, ranks, vocab, nMerges: m.merges.length };
+}
+
+function baseIds(t, chunk) {
+  if (t.mode === "byte") return Array.from(enc.encode(chunk));
+  const ids = [];
+  for (const ch of chunk) {
+    const id = t.charIds.get(ch);
+    if (id !== undefined) ids.push(id); else ids.push(...enc.encode(ch)); // byte fallback
+  }
+  return ids;
+}
+
+function encode(t, text, maxMerges) {
+  const limit = t.first + maxMerges;
+  const out = [];
+  for (const chunk of text.match(CHUNK_RE) || []) {
+    let ids = baseIds(t, chunk);
+    while (ids.length >= 2) {
+      let best = Infinity, bestPair = null;
+      for (let i = 0; i + 1 < ids.length; i++) {
+        const r = t.ranks.get(ids[i] + "," + ids[i + 1]);
+        if (r !== undefined && r < best) { best = r; bestPair = [ids[i], ids[i + 1]]; }
+      }
+      if (best >= limit) break;
+      const merged = [];
+      for (let i = 0; i < ids.length; ) {
+        if (i + 1 < ids.length && ids[i] === bestPair[0] && ids[i + 1] === bestPair[1]) { merged.push(best); i += 2; }
+        else { merged.push(ids[i]); i += 1; }
+      }
+      ids = merged;
+    }
+    out.push(...ids);
+  }
+  return out;
+}
+
+// ---- view ----
+const TOKENIZERS = { char: build(MODELS.char), byte: build(MODELS.byte) };
+const $ = id => document.getElementById(id);
+const COLORS = 8;
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join(" ");
+const dec = new TextDecoder("utf-8", { fatal: true });
+function pieceText(b) { try { return JSON.stringify(dec.decode(b)); } catch { return "<" + hex(b) + ">  (not valid UTF-8 on its own)"; } }
+
+function showWs(s) {
+  if (!$("ws").checked) return s;
+  return s.replace(/ /g, "·").replace(/\t/g, "→").replace(/\n/g, "↵\n");
+}
+
+function render() {
+  const t = TOKENIZERS[$("mode").value];
+  const slider = $("merges");
+  slider.max = t.nMerges;
+  if (+slider.value > t.nMerges) slider.value = t.nMerges;
+  const n = +slider.value;
+  $("mergesOut").textContent = n + " / " + t.nMerges;
+  const text = $("input").value;
+  const ids = encode(t, text, n);
+
+  // byte offset where each token ends
+  const ends = []; let acc = 0;
+  for (const id of ids) { acc += t.vocab[id].length; ends.push(acc); }
+
+  // walk characters; group consecutive characters that sit inside one token
+  const box = $("tokens"); box.textContent = "";
+  let byte = 0, ti = 0, cur = null, curTok = -1;
+  for (const ch of text) {
+    const len = enc.encode(ch).length, start = byte, end = byte + len;
+    while (ends[ti] <= start) ti++;
+    let tj = ti; while (ends[tj] < end) tj++;
+    if (ti === tj) {
+      if (curTok !== ti) {
+        cur = document.createElement("span");
+        cur.className = "tok"; cur.dataset.t = ti;
+        cur.style.background = `var(--t${ti % COLORS})`;
+        box.appendChild(cur); curTok = ti;
+      }
+      cur.textContent += showWs(ch);
+    } else {
+      const span = document.createElement("span");
+      span.className = "tok split"; span.dataset.t = ti; span.dataset.t2 = tj;
+      const stops = [];
+      for (let k = ti; k <= tj; k++) {
+        const a = (k - ti) / (tj - ti + 1) * 100, b = (k - ti + 1) / (tj - ti + 1) * 100;
+        stops.push(`var(--t${k % COLORS}) ${a}% ${b}%`);
+      }
+      span.style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+      span.textContent = showWs(ch);
+      box.appendChild(span); cur = null; curTok = -1;
+      ti = tj;
+    }
+    byte = end;
+    if (ends[ti] === end) ti++;
+  }
+
+  const idBox = $("ids"); idBox.textContent = "";
+  ids.forEach((id, i) => {
+    const s = document.createElement("span");
+    s.textContent = id; s.dataset.t = i;
+    idBox.appendChild(s);
+    if (i < ids.length - 1) idBox.appendChild(document.createTextNode(", "));
+  });
+  $("count").textContent = ids.length;
+  const chars = [...text].length, bytes = enc.encode(text).length;
+  $("ratio").textContent = `${chars} characters, ${bytes} UTF-8 bytes`;
+  window.__lastIds = ids;
+  lastT = t; lastIds = ids;
+}
+
+let lastT = null, lastIds = [];
+function highlight(i) {
+  document.querySelectorAll(".on").forEach(e => e.classList.remove("on"));
+  if (i == null) { $("detail").textContent = "Hover a token to see its id and bytes."; return; }
+  document.querySelectorAll("[data-t]").forEach(e => {
+    const a = +e.dataset.t, b = e.dataset.t2 !== undefined ? +e.dataset.t2 : a;
+    if (i >= a && i <= b) e.classList.add("on");
+  });
+  const id = lastIds[i], b = lastT.vocab[id];
+  $("detail").textContent = `token #${i}   id ${id}\nbytes: ${hex(b)}\ntext:  ${pieceText(b)}`;
+}
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest("[data-t]");
+  highlight(el ? +el.dataset.t : null);
+});
+
+$("input").value = DEFAULT_TEXT;
+$("merges").max = TOKENIZERS.char.nMerges;
+$("merges").value = TOKENIZERS.char.nMerges;
+for (const id of ["input", "mode", "merges", "ws"]) $(id).addEventListener("input", render);
+$("mode").addEventListener("change", render);
+render();
+window.encodeForTest = (mode, text, n) => encode(TOKENIZERS[mode], text, n ?? TOKENIZERS[mode].nMerges);
+</script>
+</body>
+</html>
