@@ -275,6 +275,17 @@ button:focus-visible {
   border-radius: var(--radius);
 }
 
+.post-content p > img,
+.post-content p > a > img {
+  display: block;
+  margin-inline: auto;
+}
+
+.post-content p:has(> img:only-child) + p > em:only-child {
+  display: block;
+  text-align: center;
+}
+
 .post-content {
   font-size: 1rem;
   line-height: 1.78;
