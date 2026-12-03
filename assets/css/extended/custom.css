@@ -251,6 +251,12 @@ button:focus-visible {
   background: #000;
 }
 
+/* Screen recordings shown like a GIF: keep the clip's own aspect ratio, no letterbox */
+.project-video--clip video {
+  aspect-ratio: auto;
+  background: transparent;
+}
+
 .project-video figcaption {
   margin-top: 0.5rem;
   color: var(--secondary);
