@@ -1,6 +1,6 @@
 ---
 title: "Knowledge-Graph-Enhanced Multimodal RAG"
-date: 2026-01-31
+date: 2026-12-03
 author: "Samith Va"
 categories: [multimodal-ai, information-retrieval]
 tags: [RAG, GraphRAG, knowledge-graph, multimodal, Docling, Qwen]
@@ -17,15 +17,16 @@ cover:
 
 This project turns academic PDFs into a searchable multimodal knowledge base. Docling parses page structure, a local vision-language model describes images and tables, and the resulting text and visual evidence are indexed through three complementary paths: Vector RAG, knowledge-graph fusion RAG, and GraphRAG.
 
-![System architecture showing document parsing, visual description, indexing, and answer generation.](system-architecture.png)
+## Demo
 
-*The report's multimodal ingestion and retrieval architecture.*
+The Gradio app asks one question of Vector RAG, KG+RAG and GraphRAG side by side. It shows each method's retrieved chunks with their reranker scores and rank changes, highlights the evidence the answer used, and draws the knowledge graph and the GraphRAG traversal. The code is on GitHub at [SamithVa/RAG](https://github.com/SamithVa/RAG).
 
-## Interactive workflow
-
-The prototype provides one interface for uploading PDFs, building a session-level index, switching retrieval methods, and asking grounded questions with cited evidence.
-
-![Interactive RAG question-answering interface with Vector RAG, Knowledge Graph RAG, and GraphRAG modes.](rag-interface.png)
+<figure class="project-video project-video--clip">
+  <video autoplay loop muted playsinline preload="auto" poster="demo-poster.jpg">
+    <source src="demo.webm" type="video/webm">
+    <source src="demo.mp4" type="video/mp4">
+  </video>
+</figure>
 
 ## Method
 
