@@ -1,6 +1,6 @@
 ---
 title: "Knowledge-Graph-Enhanced Multimodal RAG"
-date: 2026-12-03
+date: 2026-01-31
 author: "Samith Va"
 categories: [multimodal-ai, information-retrieval]
 tags: [RAG, GraphRAG, knowledge-graph, multimodal, Docling, Qwen]
